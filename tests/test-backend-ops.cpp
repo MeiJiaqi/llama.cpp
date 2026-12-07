@@ -10333,19 +10333,24 @@ struct test_roll : public test_case {
     const int shift4;
     const bool permute;
     const std::array<int64_t, 4> ne_a;
+    const int offset;
 
     std::string vars() override {
-        return VARS_TO_STR6(shift0, shift1, shift3, shift4, permute, ne_a);
+        return VARS_TO_STR7(shift0, shift1, shift3, shift4, permute, ne_a, offset);
     }
 
     test_roll(int shift0 = 3, int shift1 = -2, int shift3 = 1, int shift4 = -1, bool permute = false,
-            std::array<int64_t, 4> ne_a = {10, 5, 4, 3})
-        : shift0(shift0), shift1(shift1), shift3(shift3), shift4(shift4), permute(permute), ne_a(ne_a) {}
+            std::array<int64_t, 4> ne_a = {10, 5, 4, 3}, int offset = 0)
+        : shift0(shift0), shift1(shift1), shift3(shift3), shift4(shift4), permute(permute), ne_a(ne_a), offset(offset) {}
 
     ggml_tensor * build_graph(ggml_context * ctx) override {
-        ggml_tensor * a = ggml_new_tensor(ctx, GGML_TYPE_F32, 4, ne_a.data());
+        ggml_tensor * a = ggml_new_tensor_4d(ctx, GGML_TYPE_F32, ne_a[0] + offset, ne_a[1], ne_a[2], ne_a[3]);
         ggml_set_name(a, "a");
 
+        if (offset) {
+            a = ggml_view_4d(ctx, a, ne_a[0], ne_a[1], ne_a[2], ne_a[3], a->nb[1], a->nb[2], a->nb[3], offset * a->nb[0]);
+            ggml_set_name(a, "a_view");
+        }
         if (permute) {
             // ggml_roll only requires nb[0] == type size, so a permuted src is valid
             a = ggml_permute(ctx, a, 0, 2, 1, 3);
@@ -15203,6 +15208,8 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     test_cases.emplace_back(new test_pad_reflect_1d(GGML_TYPE_F32, {3000, 384, 4, 1}));
     test_cases.emplace_back(new test_roll());
     test_cases.emplace_back(new test_roll(3, -2, 1, -1, true));
+    test_cases.emplace_back(new test_roll(3, -2, 1, -1, true, {10, 5, 4, 3}, 1));
+    test_cases.emplace_back(new test_roll(0, 0, 0, 0, false, {7, 3, 2, 1}, 1));
     test_cases.emplace_back(new test_roll(0, 0, 0, 0, false, {1, 1, 1, 1}));
     test_cases.emplace_back(new test_roll(0, 0, 0, 0, true));
     test_cases.emplace_back(new test_roll(256, 0, 0, 0, false, {257, 1, 1, 1}));

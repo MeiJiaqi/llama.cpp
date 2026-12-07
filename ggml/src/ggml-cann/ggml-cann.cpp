@@ -1910,6 +1910,9 @@ static bool ggml_cann_compute_forward(ggml_backend_cann_context & ctx, struct gg
         case GGML_OP_PAD:
             ggml_cann_pad(ctx, dst);
             break;
+        case GGML_OP_ROLL:
+            ggml_cann_roll(ctx, dst);
+            break;
         case GGML_OP_ARANGE:
             ggml_cann_arange(ctx, dst);
             break;
@@ -2645,6 +2648,8 @@ static bool ggml_backend_cann_supports_op(ggml_backend_dev_t dev, const ggml_ten
         case GGML_OP_PAD:
             // TODO: add circular padding support for cann, see https://github.com/ggml-org/llama.cpp/pull/16985
             return ggml_get_op_params_i32(op, 8) == 0;
+        case GGML_OP_ROLL:
+            return op->src[0]->type == GGML_TYPE_F32;
         case GGML_OP_ARANGE:
         case GGML_OP_TIMESTEP_EMBEDDING:
         case GGML_OP_LEAKY_RELU:

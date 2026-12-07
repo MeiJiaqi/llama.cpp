@@ -2396,7 +2396,7 @@ void ggml_cann_mul_mat(ggml_backend_cann_context & ctx, ggml_tensor * dst) {
 }
 
 /**
- * @brief Rolls the elements of a tensor along a specified dimension.
+ * @brief Rolls the elements of a tensor along the specified dimensions.
  *
  * This function rolls the elements of the source tensor `acl_src` by the
  * specified shifts `shifts` along the specified dimensions `dims`, and stores
@@ -2410,15 +2410,41 @@ void ggml_cann_mul_mat(ggml_backend_cann_context & ctx, ggml_tensor * dst) {
  * are shifted.
  * @param dims An array specifying the dimensions along which elements are
  * shifted.
+ * @param num_dims Number of shift and dimension pairs.
  */
 static void aclnn_roll(ggml_backend_cann_context & ctx,
                        aclTensor *                 acl_src,
                        aclTensor *                 acl_dst,
-                       int64_t *                   shifts,
-                       int64_t *                   dims) {
-    acl_int_array_ptr acl_shifts = ggml_cann_create_int_array(shifts, 1);
-    acl_int_array_ptr acl_dims   = ggml_cann_create_int_array(dims, 1);
+                       const int64_t *             shifts,
+                       const int64_t *             dims,
+                       uint64_t                    num_dims) {
+    acl_int_array_ptr acl_shifts = ggml_cann_create_int_array(shifts, num_dims);
+    acl_int_array_ptr acl_dims   = ggml_cann_create_int_array(dims, num_dims);
     GGML_CANN_CALL_ACLNN_OP(ctx, Roll, acl_src, acl_shifts.get(), acl_dims.get(), acl_dst);
+}
+
+void ggml_cann_roll(ggml_backend_cann_context & ctx, ggml_tensor * dst) {
+    int64_t  shifts[GGML_MAX_DIMS];
+    int64_t  dims[GGML_MAX_DIMS];
+    uint64_t num_dims = 0;
+    for (int i = 0; i < GGML_MAX_DIMS; ++i) {
+        const int32_t shift = ggml_get_op_params_i32(dst, i);
+        if (shift != 0) {
+            // ggml_cann_create_tensor reverses the GGML axes.
+            dims[num_dims]   = GGML_MAX_DIMS - 1 - i;
+            shifts[num_dims] = shift;
+            ++num_dims;
+        }
+    }
+
+    if (num_dims == 0) {
+        ggml_cann_dup(ctx, dst);
+        return;
+    }
+
+    acl_tensor_ptr acl_src = ggml_cann_create_tensor(dst->src[0]);
+    acl_tensor_ptr acl_dst = ggml_cann_create_tensor(dst);
+    aclnn_roll(ctx, acl_src.get(), acl_dst.get(), shifts, dims, num_dims);
 }
 
 /**
@@ -2988,7 +3014,7 @@ void ggml_cann_rope(ggml_backend_cann_context & ctx, ggml_tensor * dst) {
 
         int64_t shifts[] = { 1 };
         int64_t dims[]   = { 3 };
-        aclnn_roll(ctx, acl_input_tensor.get(), acl_input_roll_tensor.get(), shifts, dims);
+        aclnn_roll(ctx, acl_input_tensor.get(), acl_input_roll_tensor.get(), shifts, dims, 1);
 
         // init [-1, 1, -1, 1, ...]
         minus_one_scale_buffer = minus_one_scale_allocator.get();
@@ -3020,7 +3046,7 @@ void ggml_cann_rope(ggml_backend_cann_context & ctx, ggml_tensor * dst) {
 
         int64_t shifts[] = { src0->ne[0] / 2 };
         int64_t dims[]   = { 3 };
-        aclnn_roll(ctx, acl_input_tensor.get(), acl_input_roll_tensor.get(), shifts, dims);
+        aclnn_roll(ctx, acl_input_tensor.get(), acl_input_roll_tensor.get(), shifts, dims, 1);
 
         // init [-1, -1, -1, 1, 1，1，...]
         minus_one_scale_buffer  = minus_one_scale_allocator.get();

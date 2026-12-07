@@ -408,6 +408,8 @@ void ggml_cann_upsample_nearest2d(ggml_backend_cann_context & ctx, ggml_tensor *
  */
 void ggml_cann_pad(ggml_backend_cann_context & ctx, ggml_tensor * dst);
 
+void ggml_cann_roll(ggml_backend_cann_context & ctx, ggml_tensor * dst);
+
 /**
  * @brief   Executes a 2D pooling operation on a ggml tensor using the CANN
  *          backend.
