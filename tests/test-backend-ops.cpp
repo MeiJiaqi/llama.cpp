@@ -10326,6 +10326,9 @@ struct test_pad_reflect_1d : public test_case {
 };
 
 // GGML_OP_ROLL
+// LFM2.5-Audio rolls [frames, 512] by four frames. The 3 s and 30 s examples have 42 and 380 frames.
+static constexpr int64_t roll_audio_frames[] = {16, 42, 128, 256, 380, 1024};
+
 struct test_roll : public test_case {
     const int shift0;
     const int shift1;
@@ -15216,8 +15219,17 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
     test_cases.emplace_back(new test_roll(-16, 6, -2, 1, false, {17, 7, 3, 2}));
     test_cases.emplace_back(new test_roll(0, 32768, 0, 0, false, {2, 32770, 1, 1}));
     test_cases.emplace_back(new test_roll(0, 0, -32769, 0, false, {1, 1, 32770, 1}));
-    test_cases.emplace_back(new test_roll(4, 0, 0, 0, false, {42, 512, 1, 1}));
-    test_cases.emplace_back(new test_roll(4, 0, 0, 0, false, {380, 512, 1, 1}));
+    test_cases.emplace_back(new test_roll(-31, 0, 0, 0, false, {32, 1, 1, 1}));
+    test_cases.emplace_back(new test_roll(0, -30, 0, 0, false, {1, 31, 1, 1}));
+    test_cases.emplace_back(new test_roll(0, 16, 0, 0, false, {64, 17, 1, 1}));
+    test_cases.emplace_back(new test_roll(0, 0, 4, 0, false, {33, 7, 5, 1}));
+    test_cases.emplace_back(new test_roll(0, 0, 0, -4, false, {11, 3, 2, 5}));
+    test_cases.emplace_back(new test_roll(-6, 0, 4, 0, false, {7, 1, 5, 3}, 3));
+    test_cases.emplace_back(new test_roll(0, 3, 0, -2, true, {13, 2, 4, 3}, 2));
+    test_cases.emplace_back(new test_roll(0, 0, 0, 0, false, {31, 8, 1, 1}));
+    for (int64_t frames : roll_audio_frames) {
+        test_cases.emplace_back(new test_roll(4, 0, 0, 0, false, {frames, 512, 1, 1}));
+    }
     test_cases.emplace_back(new test_arange());
     test_cases.emplace_back(new test_arange(GGML_TYPE_F32, 3.0f, 3.5f, 1.0f));
     test_cases.emplace_back(new test_arange(GGML_TYPE_F32, -10.0f, 10.0f, 0.3f));
@@ -16126,8 +16138,9 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
         test_cases.emplace_back(new test_arange(GGML_TYPE_F32, 0.0f, n, 1.0f));
     }
 
-    test_cases.emplace_back(new test_roll(4, 0, 0, 0, false, {42, 512, 1, 1}));
-    test_cases.emplace_back(new test_roll(4, 0, 0, 0, false, {380, 512, 1, 1}));
+    for (int64_t frames : roll_audio_frames) {
+        test_cases.emplace_back(new test_roll(4, 0, 0, 0, false, {frames, 512, 1, 1}));
+    }
 
     // embedding lookups: one token (decode) and one batch of 2048 tokens (prefill)
     for (int r : {16, 32768}) {
